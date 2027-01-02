@@ -1,6 +1,7 @@
 import contextlib
 import functools
 import http.server
+import io
 import json
 import os
 import pathlib
@@ -108,6 +109,20 @@ def workbook(page, base):
     for name, expected in (("Sales", [["North", 5], ["North", 7], ["South", 1]]), ("Local", [["North", 5], ["North", 7], ["South", 1]]), ("Totals", [["North", 12], ["South", 1]])):
         page.evaluate("n => openQuery(project.queries.findIndex(x => x.name === n))", name)
         page.wait_for_function("e => q.name === e[0] && !error && " + rows + " === e[1]", arg=[name, json.dumps(expected, separators=(",", ":"))])
+
+
+def totals(page, base):
+    data = io.BytesIO()
+    with zipfile.ZipFile(ROOT / "tests" / "fixtures" / "workbook.xlsx") as source, zipfile.ZipFile(data, "w") as copy:
+        for name in source.namelist():
+            part = source.read(name)
+            if name == "xl/tables/table1.xml":
+                part = part.replace(b'headerRowCount="1"', b'headerRowCount="1" totalsRowCount="1"')
+            copy.writestr(name, part)
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    table = page.evaluate("async b => (await workbookSnapshots(new File([new Uint8Array(b)], 't.xlsx'))).find(e => e.kind === 'Table')", list(data.getvalue()))
+    assert len(table["rows"]) == 3 and len(table["totals"]) == 1, table
 
 
 def editor(page, base):
@@ -424,4 +439,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, templates, desktop, source_zip))
+    run((regression, workbench, imports, workbook, totals, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, templates, desktop, source_zip))

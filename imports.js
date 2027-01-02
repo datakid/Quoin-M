@@ -185,8 +185,8 @@ async function workbookSnapshots(file){
    if(!/\/tables\/[^/]+\.xml$/i.test(target))continue
    const table=xml(target)?.documentElement;if(!table)continue
    const name=table.getAttribute('displayName')||table.getAttribute('name'),range=XLSX.utils.decode_range(table.getAttribute('ref')),headed=table.getAttribute('headerRowCount')!=='0'
-   range.e.r-=Number(table.getAttribute('totalsRowCount')||0)
-   wanted.push({name,sheet,range:XLSX.utils.encode_range(range),headed,width:range.e.c-range.s.c+1})
+   const totals=Number(table.getAttribute('totalsRowCount')||0)
+   wanted.push({name,sheet,range:XLSX.utils.encode_range(range),headed,totals,width:range.e.c-range.s.c+1})
   }
  }
  }
@@ -194,13 +194,13 @@ async function workbookSnapshots(file){
  const entries=[]
  for(const {name,rows} of read.sheets)if(rows.length)entries.push({kind:'Sheet',name,sheet:name,rows})
  for(const item of read.ranges)entries.push({kind:'Range',name:item.name,sheet:item.sheet,rows:item.rows})
- for(const {name,sheet,rows,headed,width} of read.tables){const header=headed?rows.shift():Array.from({length:width},(_,i)=>'Column'+(i+1));entries.push({kind:'Table',name,sheet,rows:[header,...rows]})}
+ for(const {name,sheet,rows,headed,width,totals} of read.tables){const header=headed?rows.shift():Array.from({length:width},(_,i)=>'Column'+(i+1)),tail=totals?rows.splice(-totals):[];entries.push({kind:'Table',name,sheet,rows:[header,...rows],...tail.length?{totals:tail}:{}})}
  return entries
 }
 function addSnapshot(entry,file,path){
  const id=fresh(entry.name,project.sources.map(s=>s.id)),raw=entry.kind==='Sheet'&&path&&/\.xls[xmb]?$/i.test(file),width=entry.rows.reduce((n,row)=>Math.max(n,row.length),0)
  const {c,r}=raw?{c:Array.from({length:width},(_,i)=>'Column'+(i+1)),r:entry.rows}:matrix(entry.rows)
- project.sources.push({id,c,r,file,sheet:entry.sheet,name:entry.name,kind:entry.kind,headers:!raw,...path?{path,mapping:'Mapped to '+path}:{}})
+ project.sources.push({id,c,r,file,sheet:entry.sheet,name:entry.name,kind:entry.kind,headers:!raw,...entry.totals?{totals:entry.totals}:{},...path?{path,mapping:'Mapped to '+path}:{}})
 }
 async function fileEntries(file){
  let entries
