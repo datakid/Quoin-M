@@ -28,6 +28,6 @@ wb=openpyxl.load_workbook(path,data_only=True);tables=[]
 for ws in wb.worksheets:
     for name,ref in ws.tables.items():
         t=ws.tables[name];rows=[[cell(c.value) for c in r] for r in ws[ref]]
-        head=[str(x) for x in rows[0]];body=rows[1:len(rows)-(t.totalsRowCount or 0)]
+        head=[str(x) for x in rows[0]];body=rows[1:] if name not in loaded else rows[1:len(rows)-(t.totalsRowCount or 0)]
         tables.append({'name':name,'c':head,'r':[dict(zip(head,r)) for r in body],'query':loaded.get(name)})
 json.dump(tables,open(out,'w'),ensure_ascii=False)
