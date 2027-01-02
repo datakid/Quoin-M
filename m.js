@@ -238,7 +238,7 @@ function hostFor(sources=[],culture){
  const bindings={...lib,...extended()}
  bindings['Quoin.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
  bindings['Quion.Source']=bindings['Quoin.Source']
- bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
+ bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.totals?[...s.r,...s.totals]:s.r)}})))
  const handles=new WeakSet
  const mark=(list,path)=>Object.defineProperty(list,'binaryName',{value:String(path).split(/[\\/]/).pop(),configurable:true})
  bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});mark(list,path);handles.add(list);return list}
