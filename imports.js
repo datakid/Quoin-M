@@ -200,15 +200,15 @@ async function workbookSnapshots(file){
 function addSnapshot(entry,file,path){
  const id=fresh(entry.name,project.sources.map(s=>s.id)),raw=entry.kind==='Sheet'&&path&&/\.xls[xmb]?$/i.test(file),width=entry.rows.reduce((n,row)=>Math.max(n,row.length),0)
  const {c,r}=raw?{c:Array.from({length:width},(_,i)=>'Column'+(i+1)),r:entry.rows}:matrix(entry.rows)
- project.sources.push({id,c,r,file,sheet:entry.sheet,name:entry.name,kind:entry.kind,headers:!raw,...entry.totals?{totals:entry.totals}:{},...path?{path,mapping:'Mapped to '+path}:{}})
+ project.sources.push({id,c,r,...entry.raw===undefined?{}:{raw:entry.raw},file,sheet:entry.sheet,name:entry.name,kind:entry.kind,headers:!raw,...entry.totals?{totals:entry.totals}:{},...path?{path,mapping:'Mapped to '+path}:{}})
 }
 async function fileEntries(file){
  let entries
  if(/\.xls[xmb]?$/i.test(file.name))entries=await workbookSnapshots(file)
  else{
-  let rows
-  if(/\.json$/i.test(file.name)){const a=table(JSON.parse(await file.text()));rows=[a.c,...lib['Table.ToRows'](a)]}else rows=await readDelimited(file)
-  const name=file.name.replace(/\.[^.]+$/,'');entries=[{kind:'Sheet',name,sheet:name,rows}]
+  let rows,raw
+  if(/\.json$/i.test(file.name)){raw=await file.text();const a=table(JSON.parse(raw));rows=[a.c,...lib['Table.ToRows'](a)]}else rows=await readDelimited(file)
+  const name=file.name.replace(/\.[^.]+$/,'');entries=[{kind:'Sheet',name,sheet:name,rows,...raw===undefined?{}:{raw}}]
  }
  if(!entries.length)fail('No data found in '+file.name)
  return entries

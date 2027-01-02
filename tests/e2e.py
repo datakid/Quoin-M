@@ -125,6 +125,21 @@ def totals(page, base):
     assert len(table["rows"]) == 3 and len(table["totals"]) == 1, table
 
 
+def jsonbody(page, base):
+    url = "https://example.test/data"
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    page.evaluate("async u => await bindFile(u, new File([JSON.stringify({data: [{x: 2}]})], 'data.json'))", url)
+    page.evaluate("u => { checkpoint(); query('Body', steps('Table.FromRecords(Json.Document(Web.Contents(\\\"' + u + '\\\"))[data])')); openQuery(project.index) }", url)
+    shown = "() => q.name === 'Body' && !error && grid.r.length === 1 && grid.r[0].x === 2"
+    page.wait_for_function(shown)
+    page.wait_for_timeout(1500)
+    page.reload()
+    page.wait_for_selector("#grid table")
+    page.evaluate("openQuery(project.queries.findIndex(x => x.name === 'Body'))")
+    page.wait_for_function(shown)
+
+
 def editor(page, base):
     page.goto(f"{base}/index.html")
     page.wait_for_selector("#grid table")
@@ -439,4 +454,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, totals, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, templates, desktop, source_zip))
+    run((regression, workbench, imports, workbook, totals, jsonbody, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, templates, desktop, source_zip))
